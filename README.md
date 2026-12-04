@@ -1,0 +1,98 @@
+# TrunkLine
+
+**Speak the job. Agents do the paperwork.**
+
+TrunkLine is a voice hotline between frontline workers and their company's AI agents. A field technician holds one button and talks, in Telugu, Hindi, Tamil, English or a mix of them, optionally with a photo. Gemini understands the request, checks the company's systems, and has specialist agents raise the ticket, move or order the part, book the revisit and update the customer on WhatsApp in the customer's own language. Nothing happens until the worker hears the plan read back and says "yes". Spending above policy goes to a manager as a one-tap approval, and every step lands in an audit log.
+
+Built by **Team Trunk** for the *Built With Gemini* hackathon, challenge **Voice-Driven Agentic Workflow Automation**.
+
+> Example: *"Site 14 lo pump leak avthundi, seal maarchali. Ticket raise chey, part order chey, Thursday morning malli vastha ani client ki cheppu."*
+> → ticket raised, seal kit transferred from the other warehouse, Thursday 9 AM visit booked, Telugu WhatsApp sent to the client. One voice note, four systems updated.
+
+## What the prototype does
+
+| | |
+|---|---|
+| 🎤 **Voice in, any Indian language** | Push-to-talk records 16 kHz audio that goes straight to Gemini. No separate speech-to-text step, so code-mixed speech works. |
+| 📷 **Photo understanding** | Attach a photo of a nameplate, meter or part label. Gemini reads model numbers and values into the ticket. |
+| 🧠 **Agentic planning with tools** | Gemini calls read tools (site lookup, SOP search, stock check, free slots) to ground itself, then proposes write actions for the Ticketing, Inventory & Procurement, Scheduling and Customer Comms agents. Invalid proposals (unknown SKU, empty warehouse, taken slot) are rejected back to the model, which corrects itself. |
+| 🔁 **Spoken read-back and confirmation** | The plan is read back in the worker's language with Gemini TTS. The worker says "yes / avunu / haan", "no", or a change like "make it Friday", and Gemini re-plans. |
+| 🛡️ **Guardrails** | Policy engine: purchases above INR 10,000 need manager approval. Internal transfers are preferred over new purchases. Every action is in the audit log with who, what and on whose behalf. |
+| 📊 **Manager console** | Live approvals, tickets, parts, schedule, customer messages, audit log, and a Gemini-written daily brief. |
+| 🧪 **Demo mode** | With no API key, a rule-based planner drives the same agents so the public link never breaks. |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  W[Field worker<br/>push-to-talk + photo] -->|WAV audio, image| O
+  subgraph TrunkLine server - Node.js on Cloud Run
+    O[Orchestrator<br/>Gemini 3.8 Flash<br/>function calling] -->|read tools| K[Knowledge Agent<br/>sites, SOPs]
+    O -->|read tools| I[Inventory & Procurement Agent]
+    O -->|read tools| S[Scheduling Agent]
+    O -->|proposed writes| P{Read-back +<br/>spoken yes}
+    P -->|yes| X[Execute writes]
+    X --> T[Ticketing Agent]
+    X --> I
+    X --> S
+    X --> C[Customer Comms Agent<br/>WhatsApp, customer's language]
+    X --> G{Policy engine}
+    G -->|over limit| M[Manager approval]
+    X --> A[(Audit log)]
+  end
+  O -->|read-back text| TTS[Gemini TTS] --> W
+  A --> R[Reporting Agent<br/>Gemini daily brief] --> MC[Manager console]
+```
+
+**Gemini models used**
+
+- `gemini-3.8-flash`: audio + image understanding, multilingual planning, function calling, confirmation classification, daily brief. Falls back to `gemini-3.6-flash` / `gemini-2.5-flash` automatically.
+- `gemini-3.8-flash-tts`: spoken read-back (falls back to the browser's voice).
+
+**Code map**
+
+- `server.js`: HTTP API (`/api/plan`, `/api/confirm`, `/api/approvals/:id`, `/api/brief`, `/api/tts`, `/api/state`).
+- `src/orchestrator.js`: Gemini tool-calling loop, prompts, confirmation, TTS.
+- `src/tools.js`: agents, tool schemas, validation, execution, policy and approvals.
+- `src/store.js`: the demo company's mock systems (sites, stock, schedule, tickets, audit). One workspace per browser.
+- `src/demo.js`: rule-based fallback planner.
+- `public/`: the worker phone, agent trace and manager console (vanilla JS, no build step).
+
+## Run it locally
+
+```bash
+npm install
+cp .env.example .env        # add GEMINI_API_KEY from https://aistudio.google.com/apikey
+node --env-file=.env server.js
+# open http://localhost:8080
+```
+
+Without a key it starts in demo mode. Tests: `npm test`.
+
+## Deploy
+
+**Render (free):** New → Blueprint → pick this repo (uses `render.yaml`) → set `GEMINI_API_KEY` → deploy.
+
+**Google Cloud Run:**
+
+```bash
+gcloud run deploy trunkline --source . --region asia-south1 --allow-unauthenticated \
+  --set-env-vars GEMINI_API_KEY=YOUR_KEY
+```
+
+## From prototype to production
+
+The prototype keeps the agents in one Node service against a mock company so anyone can try it. The production design from our idea submission:
+
+- Agents rebuilt with the **Google Agent Development Kit (ADK)**: an orchestrator with sub-agents, deployed on **Vertex AI Agent Engine** with Sessions and Memory Bank.
+- Agents published in **Gemini Enterprise**, so managers use the same agents, approvals and connectors (Google Workspace, Salesforce, ServiceNow, Jira, SAP), and SOP grounding uses Gemini Enterprise search.
+- **Gemini Live API** for real-time, interruptible voice, plus WhatsApp voice notes and plain phone calls (Exotel/Twilio SIP) for workers without smartphones.
+- BigQuery audit log with Looker Studio, Model Armor guardrails, IAM per agent.
+
+## Team
+
+Team Trunk: Vadde Akhil Raj.
+
+## License
+
+MIT

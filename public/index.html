@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TrunkLine: voice hotline to your company's AI agents</title>
+  <meta name="description" content="TrunkLine lets field workers speak in their own language and have Gemini-powered agents log tickets, move parts, book visits and update customers, with read-back and manager approvals." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Cpath d='M9 22V10h14M16 10v12' stroke='white' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <div class="logo">T</div>
+      <div>
+        <h1>TrunkLine</h1>
+        <p>Speak the job. Agents do the paperwork.</p>
+      </div>
+    </div>
+    <div class="top-right">
+      <span id="mode" class="badge">…</span>
+      <button id="howBtn" class="ghost">How it works</button>
+      <button id="resetBtn" class="ghost" title="Start the demo company over">Reset demo</button>
+    </div>
+  </header>
+
+  <main class="grid">
+    <!-- Worker phone -->
+    <section class="phone" aria-label="Field worker app">
+      <div class="phone-head">
+        <div>
+          <strong>Ravi Kumar</strong><span class="muted"> · Field technician, Hyderabad</span>
+        </div>
+        <span class="dot" title="online"></span>
+      </div>
+      <div id="chat" class="chat" aria-live="polite">
+        <div class="msg bot">Namaste Ravi! Hold the mic and tell me about the job, in Telugu, Hindi, English or a mix. You can attach a photo too.</div>
+      </div>
+
+      <div id="pendingCard" class="pending hidden">
+        <div class="pending-title">Plan waiting for your "yes"</div>
+        <ol id="pendingList"></ol>
+        <div class="pending-actions">
+          <button id="yesBtn" class="yes">Yes, go ahead</button>
+          <button id="noBtn" class="no">Cancel</button>
+        </div>
+        <div class="hint">Or hold the mic and say "yes", "avunu", "haan", or a change like "make it Friday".</div>
+      </div>
+
+      <div class="samples" id="samples"></div>
+
+      <div class="composer">
+        <label class="icon-btn" title="Attach a photo">
+          <input id="photo" type="file" accept="image/*" capture="environment" hidden />
+          <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M9 4 7.2 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.2L15 4H9zm3 4.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>
+        </label>
+        <input id="textInput" type="text" placeholder="…or type here" autocomplete="off" />
+        <button id="sendBtn" class="icon-btn" title="Send">
+          <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 20.5 21 12 3 3.5v7l12 1.5-12 1.5z"/></svg>
+        </button>
+      </div>
+      <div id="photoPreview" class="photo-preview hidden"></div>
+      <button id="micBtn" class="mic" aria-label="Hold to talk">
+        <svg viewBox="0 0 24 24" width="30" height="30"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
+        <span id="micLabel">Hold to talk</span>
+      </button>
+    </section>
+
+    <!-- Agents at work -->
+    <section class="panel agents" aria-label="Agents at work">
+      <h2>Agents at work</h2>
+      <p class="muted small">What Gemini and the specialist agents did for the last request.</p>
+      <div id="trace" class="trace"><div class="empty">Waiting for a voice request…</div></div>
+    </section>
+
+    <!-- Manager console -->
+    <section class="panel console" aria-label="Manager console">
+      <div class="console-head">
+        <h2>Manager console</h2>
+        <button id="briefBtn" class="small-btn">Daily brief</button>
+      </div>
+      <div id="brief" class="brief hidden"></div>
+      <nav class="tabs" id="tabs">
+        <button data-tab="approvals" class="active">Approvals <span class="count" id="c-approvals"></span></button>
+        <button data-tab="tickets">Tickets <span class="count" id="c-tickets"></span></button>
+        <button data-tab="parts">Parts <span class="count" id="c-parts"></span></button>
+        <button data-tab="schedule">Schedule</button>
+        <button data-tab="messages">Customers <span class="count" id="c-messages"></span></button>
+        <button data-tab="audit">Audit log</button>
+      </nav>
+      <div id="tabBody" class="tab-body"></div>
+    </section>
+  </main>
+
+  <dialog id="how">
+    <h3>How TrunkLine works</h3>
+    <ol>
+      <li><b>Speak.</b> A field worker holds the mic and describes the job in their own language. A photo of a meter or part label is optional.</li>
+      <li><b>Gemini plans.</b> Gemini listens to the raw audio (no separate speech-to-text), reads the photo, and calls the Knowledge, Inventory, Scheduling and Comms agents' tools to check sites, stock, free slots and policy.</li>
+      <li><b>Read-back.</b> TrunkLine reads the plan back in the worker's language and waits for a spoken "yes". Nothing is changed before that.</li>
+      <li><b>Agents act.</b> Tickets are raised, parts transferred or ordered, visits booked and the customer messaged on WhatsApp in their language.</li>
+      <li><b>Guardrails.</b> Purchases above the policy limit go to the manager as a one-tap approval. Every step is in the audit log.</li>
+    </ol>
+    <p class="muted small">This prototype runs on a demo company with mock systems. In production the same agents are built with Google ADK, deployed on Vertex AI Agent Engine and published in Gemini Enterprise, connected to real CRM, ticketing and ERP.</p>
+    <form method="dialog"><button class="yes">Got it</button></form>
+  </dialog>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

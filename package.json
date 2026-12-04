@@ -1,0 +1,18 @@
+{
+  "name": "trunkline",
+  "version": "1.0.0",
+  "description": "TrunkLine: a voice hotline from frontline workers to a company's AI agents, built with Gemini.",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=20" },
+  "license": "MIT",
+  "dependencies": {
+    "@google/genai": "^3.7.0",
+    "express": "^5.3.0"
+  }
+}
