@@ -235,7 +235,8 @@ export async function speak(text) {
       const res = await withTimeout(ai().models.generateContent({
         model,
         contents: [{ role: 'user', parts: [{ text: `Read this warmly and clearly, like a helpful colleague on a phone call: ${text}` }] }],
-        config: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: process.env.GEMINI_TTS_VOICE || 'Kore' } } } },
+        // Voice selection via speechConfig is rejected by the current API, so use the model's default voice.
+        config: { responseModalities: ['AUDIO'] },
       }), 30000, model);
       const part = res.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
       if (!part) throw new Error('no audio returned');
