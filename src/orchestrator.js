@@ -32,7 +32,8 @@ function withTimeout(promise, ms, label) {
 }
 
 async function generate(params) {
-  const models = workingModel ? [workingModel] : [PRIMARY_MODEL, ...FALLBACK_MODELS];
+  const all = [PRIMARY_MODEL, ...FALLBACK_MODELS];
+  const models = workingModel ? [workingModel, ...all.filter((m) => m !== workingModel)] : all;
   let lastErr;
   for (const model of models) {
     const config = { ...(params.config || {}), httpOptions: { timeout: CALL_TIMEOUT_MS } };
@@ -48,15 +49,21 @@ async function generate(params) {
       const msg = String(err?.message || err);
       console.error(`[gemini] ${model} failed in ${Date.now() - started} ms: ${msg.slice(0, 300)}`);
       // fall through to the next model when this one is unavailable or too slow
-      if (!/not found|404|not supported|unsupported|permission|403|timed out|thinking/i.test(msg)) throw err;
+      if (!/not found|404|not supported|unsupported|permission|403|timed out|thinking|503|unavailable|high demand|overloaded|429|resource_exhausted|quota|500|internal/i.test(msg)) throw err;
     }
   }
   throw lastErr;
 }
 
-export async function diagnose() {
+export async function diagnose(modelOverride, thinking) {
   const started = Date.now();
   try {
+    if (modelOverride) {
+      const config = { httpOptions: { timeout: CALL_TIMEOUT_MS } };
+      if (thinking) config.thinkingConfig = { thinkingLevel: thinking };
+      const res = await withTimeout(ai().models.generateContent({ model: modelOverride, contents: [{ role: 'user', parts: [{ text: 'Reply with the single word: ok' }] }], config }), CALL_TIMEOUT_MS, modelOverride);
+      return { ok: true, model: modelOverride, ms: Date.now() - started, text: (res.text || '').slice(0, 40) };
+    }
     const { res, model } = await generate({ contents: [{ role: 'user', parts: [{ text: 'Reply with the single word: ok' }] }] });
     return { ok: true, model, ms: Date.now() - started, text: (res.text || '').slice(0, 40) };
   } catch (err) {

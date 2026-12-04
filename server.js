@@ -28,7 +28,7 @@ const useDemo = (req) => !hasGemini() || req.get('x-demo') === '1';
 
 app.get('/api/health', (req, res) => res.json({ ok: true, gemini: hasGemini(), model: hasGemini() ? currentModel() : 'demo-rules' }));
 
-app.get('/api/diag', rateLimit, async (req, res) => res.json(hasGemini() ? await diagnose() : { ok: false, error: 'no key' }));
+app.get('/api/diag', rateLimit, async (req, res) => res.json(hasGemini() ? await diagnose(/^gemini-[\w.-]+$/.test(req.query.model || '') ? req.query.model : null, /^(MINIMAL|LOW|MEDIUM|HIGH)$/.test(req.query.thinking || '') ? req.query.thinking : null) : { ok: false, error: 'no key' }));
 
 app.get('/api/state', (req, res) => res.json({ ...publicState(ws(req)), agents: AGENTS, mode: useDemo(req) ? 'demo' : 'gemini', model: useDemo(req) ? 'demo-rules' : currentModel() }));
 
