@@ -8,7 +8,8 @@ import { TOOL_BY_NAME, AGENTS, geminiToolDeclarations, runReadTool, validateWrit
 
 const PRIMARY_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS || 'gemini-3.6-flash,gemini-3.8-flash,gemini-3.1-flash-lite').split(',').map((s) => s.trim()).filter(Boolean);
-const TTS_MODEL = process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts';
+const TTS_MODELS = (process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts,gemini-3.8-flash-lite-tts,gemini-3.1-flash-tts-preview,gemini-2.5-flash-preview-tts').split(',').map((s) => s.trim()).filter(Boolean);
+let workingTts = null;
 
 let client = null;
 export function hasGemini() { return Boolean(client || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY); }
@@ -226,18 +227,31 @@ export async function managerBrief(ws) {
 
 export async function speak(text) {
   // Gemini TTS -> 24 kHz 16-bit mono PCM, wrapped as WAV for the browser
-  const res = await withTimeout(ai().models.generateContent({
-    model: TTS_MODEL,
-    contents: [{ role: 'user', parts: [{ text: `Read this warmly and clearly, like a helpful colleague on a phone call: ${text}` }] }],
-    config: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: process.env.GEMINI_TTS_VOICE || 'Kore' } } } },
-  }), 30000, 'tts');
-  const part = res.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
-  if (!part) throw new Error('no audio returned');
-  const mime = part.inlineData.mimeType || '';
-  const pcm = Buffer.from(part.inlineData.data, 'base64');
-  if (/wav/i.test(mime)) return pcm;
-  const rate = Number(mime.match(/rate=(\d+)/)?.[1] || 24000);
-  return pcmToWav(pcm, rate);
+  const models = workingTts ? [workingTts, ...TTS_MODELS.filter((m) => m !== workingTts)] : TTS_MODELS;
+  let lastErr;
+  for (const model of models) {
+    const started = Date.now();
+    try {
+      const res = await withTimeout(ai().models.generateContent({
+        model,
+        contents: [{ role: 'user', parts: [{ text: `Read this warmly and clearly, like a helpful colleague on a phone call: ${text}` }] }],
+        config: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: process.env.GEMINI_TTS_VOICE || 'Kore' } } } },
+      }), 30000, model);
+      const part = res.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+      if (!part) throw new Error('no audio returned');
+      console.log(`[tts] ${model} ok in ${Date.now() - started} ms`);
+      workingTts = model;
+      const mime = part.inlineData.mimeType || '';
+      const pcm = Buffer.from(part.inlineData.data, 'base64');
+      if (/wav/i.test(mime)) return pcm;
+      const rate = Number(mime.match(/rate=(\d+)/)?.[1] || 24000);
+      return pcmToWav(pcm, rate);
+    } catch (err) {
+      lastErr = err;
+      console.error(`[tts] ${model} failed in ${Date.now() - started} ms: ${String(err?.message || err).slice(0, 200)}`);
+    }
+  }
+  throw lastErr;
 }
 
 function pcmToWav(pcm, sampleRate, channels = 1, bits = 16) {
