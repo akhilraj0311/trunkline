@@ -8,7 +8,9 @@ import { TOOL_BY_NAME, AGENTS, geminiToolDeclarations, runReadTool, validateWrit
 
 const PRIMARY_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS || 'gemini-3.6-flash,gemini-3.8-flash,gemini-3.1-flash-lite').split(',').map((s) => s.trim()).filter(Boolean);
-const TTS_MODELS = (process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts,gemini-3.8-flash-lite-tts,gemini-3.1-flash-tts-preview,gemini-2.5-flash-preview-tts').split(',').map((s) => s.trim()).filter(Boolean);
+// Gemini TTS is opt-in: set GEMINI_TTS_MODEL (comma-separated list) to use it. Otherwise the browser's voice reads the plan back.
+export const ttsEnabled = () => Boolean(process.env.GEMINI_TTS_MODEL);
+const TTS_MODELS = (process.env.GEMINI_TTS_MODEL || '').split(',').map((s) => s.trim()).filter(Boolean);
 let workingTts = null;
 
 let client = null;

@@ -9,6 +9,14 @@ Built by **Team Trunk** for the *Built With Gemini* hackathon, challenge **Voice
 > Example: *"Site 14 lo pump leak avthundi, seal maarchali. Ticket raise chey, part order chey, Thursday morning malli vastha ani client ki cheppu."*
 > → ticket raised, seal kit transferred from the other warehouse, Thursday 9 AM visit booked, Telugu WhatsApp sent to the client. One voice note, four systems updated.
 
+## Screenshots
+
+| One Telugu-English voice note → plan waiting for "yes" | Over-limit purchase → manager approval |
+|---|---|
+| ![plan](docs/screenshots/1-plan.jpg) | ![approval](docs/screenshots/3-approval.jpg) |
+| **Done: ticket, part transfer, visit, Telugu WhatsApp** | **Audit log and Gemini daily brief** |
+| ![done](docs/screenshots/2-done.jpg) | ![audit](docs/screenshots/4-audit.jpg) |
+
 ## What the prototype does
 
 | | |
@@ -16,7 +24,7 @@ Built by **Team Trunk** for the *Built With Gemini* hackathon, challenge **Voice
 | 🎤 **Voice in, any Indian language** | Push-to-talk records 16 kHz audio that goes straight to Gemini. No separate speech-to-text step, so code-mixed speech works. |
 | 📷 **Photo understanding** | Attach a photo of a nameplate, meter or part label. Gemini reads model numbers and values into the ticket. |
 | 🧠 **Agentic planning with tools** | Gemini calls read tools (site lookup, SOP search, stock check, free slots) to ground itself, then proposes write actions for the Ticketing, Inventory & Procurement, Scheduling and Customer Comms agents. Invalid proposals (unknown SKU, empty warehouse, taken slot) are rejected back to the model, which corrects itself. |
-| 🔁 **Spoken read-back and confirmation** | The plan is read back in the worker's language with Gemini TTS. The worker says "yes / avunu / haan", "no", or a change like "make it Friday", and Gemini re-plans. |
+| 🔁 **Spoken read-back and confirmation** | The plan is read back aloud in the worker's language. The worker says "yes / avunu / haan", "no", or a change like "make it Friday", and Gemini re-plans. |
 | 🛡️ **Guardrails** | Policy engine: purchases above INR 10,000 need manager approval. Internal transfers are preferred over new purchases. Every action is in the audit log with who, what and on whose behalf. |
 | 📊 **Manager console** | Live approvals, tickets, parts, schedule, customer messages, audit log, and a Gemini-written daily brief. |
 | 🧪 **Demo mode** | With no API key, a rule-based planner drives the same agents so the public link never breaks. |
@@ -40,14 +48,14 @@ flowchart LR
     G -->|over limit| M[Manager approval]
     X --> A[(Audit log)]
   end
-  O -->|read-back text| TTS[Gemini TTS] --> W
+  O -->|read-back text, worker's language| TTS[Spoken read-back] --> W
   A --> R[Reporting Agent<br/>Gemini daily brief] --> MC[Manager console]
 ```
 
 **Gemini models used**
 
 - `gemini-3.5-flash-lite`: audio + image understanding, multilingual planning, function calling, confirmation classification, daily brief. We picked it for speed (about 1 s per call) after `gemini-3.8-flash` returned "high demand" errors during the hackathon; the app automatically falls back to `gemini-3.6-flash`, `gemini-3.8-flash` and `gemini-3.1-flash-lite` if a model is busy. Set `GEMINI_MODEL` to change it.
-- `gemini-3.8-flash-tts`: spoken read-back (falls back to the browser's voice).
+- Spoken read-back uses the browser's speech engine (Telugu, Hindi, Tamil or English voice picked from the script). Gemini TTS can be switched on with `GEMINI_TTS_MODEL`; in production the Gemini Live API handles voice in and out.
 
 **Code map**
 

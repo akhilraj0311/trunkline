@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getWorkspace, resetWorkspace, publicState, audit, WORKER } from './src/store.js';
 import { AGENTS, executeWrite, decideApproval } from './src/tools.js';
-import { diagnose, hasGemini, planWithGemini, interpretConfirmation, managerBrief, speak, currentModel } from './src/orchestrator.js';
+import { ttsEnabled, diagnose, hasGemini, planWithGemini, interpretConfirmation, managerBrief, speak, currentModel } from './src/orchestrator.js';
 import { planDemo } from './src/demo.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -146,7 +146,7 @@ app.post('/api/brief', rateLimit, async (req, res) => {
 
 app.post('/api/tts', rateLimit, async (req, res) => {
   const text = String(req.body.text || '').slice(0, 600);
-  if (!text || useDemo(req)) return res.status(204).end();
+  if (!text || useDemo(req) || !ttsEnabled()) return res.status(204).end();
   try {
     const wav = await speak(text);
     res.set('Content-Type', 'audio/wav').send(wav);
