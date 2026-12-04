@@ -20,22 +20,48 @@ function ai() {
 }
 
 let workingModel = null;
+const CALL_TIMEOUT_MS = Number(process.env.GEMINI_TIMEOUT_MS || 45000);
+const THINKING = process.env.GEMINI_THINKING || 'LOW';
+
+function withTimeout(promise, ms, label) {
+  let t;
+  return Promise.race([
+    promise.finally(() => clearTimeout(t)),
+    new Promise((_, rej) => { t = setTimeout(() => rej(new Error(`${label} timed out after ${ms / 1000}s`)), ms); }),
+  ]);
+}
+
 async function generate(params) {
   const models = workingModel ? [workingModel] : [PRIMARY_MODEL, ...FALLBACK_MODELS];
   let lastErr;
   for (const model of models) {
+    const config = { ...(params.config || {}), httpOptions: { timeout: CALL_TIMEOUT_MS } };
+    if (/^gemini-(3|4)/.test(model) && THINKING !== 'DEFAULT') config.thinkingConfig = { thinkingLevel: THINKING };
+    const started = Date.now();
     try {
-      const res = await ai().models.generateContent({ model, ...params });
+      const res = await withTimeout(ai().models.generateContent({ model, contents: params.contents, config }), CALL_TIMEOUT_MS + 2000, model);
+      console.log(`[gemini] ${model} ok in ${Date.now() - started} ms, calls=${res.functionCalls?.length || 0}`);
       workingModel = model;
       return { res, model };
     } catch (err) {
       lastErr = err;
       const msg = String(err?.message || err);
-      // only fall through to the next model when this one is unavailable
-      if (!/not found|404|not supported|unsupported|permission|403/i.test(msg)) throw err;
+      console.error(`[gemini] ${model} failed in ${Date.now() - started} ms: ${msg.slice(0, 300)}`);
+      // fall through to the next model when this one is unavailable or too slow
+      if (!/not found|404|not supported|unsupported|permission|403|timed out|thinking/i.test(msg)) throw err;
     }
   }
   throw lastErr;
+}
+
+export async function diagnose() {
+  const started = Date.now();
+  try {
+    const { res, model } = await generate({ contents: [{ role: 'user', parts: [{ text: 'Reply with the single word: ok' }] }] });
+    return { ok: true, model, ms: Date.now() - started, text: (res.text || '').slice(0, 40) };
+  } catch (err) {
+    return { ok: false, ms: Date.now() - started, error: String(err?.message || err).slice(0, 300) };
+  }
 }
 
 export function currentModel() { return workingModel || PRIMARY_MODEL; }
@@ -108,7 +134,8 @@ export async function planWithGemini(ws, input) {
 
   let final = null;
   let model = null;
-  for (let turn = 0; turn < 10; turn++) {
+  const deadline = Date.now() + Number(process.env.PLAN_DEADLINE_MS || 100000);
+  for (let turn = 0; turn < 10 && Date.now() < deadline; turn++) {
     const out = await generate({ contents, config });
     model = out.model;
     const res = out.res;
@@ -191,11 +218,11 @@ export async function managerBrief(ws) {
 
 export async function speak(text) {
   // Gemini TTS -> 24 kHz 16-bit mono PCM, wrapped as WAV for the browser
-  const res = await ai().models.generateContent({
+  const res = await withTimeout(ai().models.generateContent({
     model: TTS_MODEL,
     contents: [{ role: 'user', parts: [{ text: `Read this warmly and clearly, like a helpful colleague on a phone call: ${text}` }] }],
     config: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: process.env.GEMINI_TTS_VOICE || 'Kore' } } } },
-  });
+  }), 30000, 'tts');
   const part = res.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
   if (!part) throw new Error('no audio returned');
   const mime = part.inlineData.mimeType || '';

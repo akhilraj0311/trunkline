@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getWorkspace, resetWorkspace, publicState, audit, WORKER } from './src/store.js';
 import { AGENTS, executeWrite, decideApproval } from './src/tools.js';
-import { hasGemini, planWithGemini, interpretConfirmation, managerBrief, speak, currentModel } from './src/orchestrator.js';
+import { diagnose, hasGemini, planWithGemini, interpretConfirmation, managerBrief, speak, currentModel } from './src/orchestrator.js';
 import { planDemo } from './src/demo.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -27,6 +27,8 @@ const ws = (req) => getWorkspace(req.get('x-workspace') || req.query.ws);
 const useDemo = (req) => !hasGemini() || req.get('x-demo') === '1';
 
 app.get('/api/health', (req, res) => res.json({ ok: true, gemini: hasGemini(), model: hasGemini() ? currentModel() : 'demo-rules' }));
+
+app.get('/api/diag', rateLimit, async (req, res) => res.json(hasGemini() ? await diagnose() : { ok: false, error: 'no key' }));
 
 app.get('/api/state', (req, res) => res.json({ ...publicState(ws(req)), agents: AGENTS, mode: useDemo(req) ? 'demo' : 'gemini', model: useDemo(req) ? 'demo-rules' : currentModel() }));
 
