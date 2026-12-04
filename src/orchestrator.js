@@ -6,8 +6,8 @@ import { GoogleGenAI } from '@google/genai';
 import { COMPANY, WORKER, todayIST, weekdayOf, audit } from './store.js';
 import { TOOL_BY_NAME, AGENTS, geminiToolDeclarations, runReadTool, validateWrite, describeAction } from './tools.js';
 
-const PRIMARY_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
-const FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS || 'gemini-3.6-flash,gemini-2.5-flash').split(',').map((s) => s.trim()).filter(Boolean);
+const PRIMARY_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+const FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS || 'gemini-3.6-flash,gemini-3.8-flash,gemini-3.1-flash-lite').split(',').map((s) => s.trim()).filter(Boolean);
 const TTS_MODEL = process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts';
 
 let client = null;
@@ -93,6 +93,7 @@ How to work:
    - Parts: prefer a transfer from a warehouse that has stock (source = warehouse id). Only buy from "supplier" if no warehouse has enough. Purchases above INR ${COMPANY.purchaseApprovalLimit} need manager approval; still propose them.
    - Visits: pick the free slot that matches what the worker said (e.g. "Thursday morning"). If a part must arrive first, do not book before it can arrive (transfers take same day, purchases 1-2 days).
    - Customer messages: write in the contact's preferred language in native script, short and polite, mention the fault, the revisit day and any safety advice from the SOP.
+   - Tickets: write the issue in clear English even when the worker spoke another language.
    - If a photo is given, read it (model numbers, sizes, meter values) and use it in the ticket's photo_findings.
 3. Only propose what the worker asked for or what the SOP clearly requires. If something essential is missing (e.g. which site), ask instead of guessing.
 4. If the request is only a question (e.g. stock or schedule), answer it and propose no writes.
@@ -119,7 +120,7 @@ export async function planWithGemini(ws, input) {
   const data = ws.data;
   const parts = [];
   if (input.amendment) {
-    parts.push({ text: `Earlier request (${input.amendment.language || 'unknown language'}): "${input.amendment.transcript}".\nYou had proposed: ${input.amendment.actions.map((a) => a.summary).join(' | ')}.\nThe worker has now asked to change the plan. Re-plan from scratch with the change applied.` });
+    parts.push({ text: `Earlier request (${input.amendment.language || 'unknown language'}): "${input.amendment.transcript}".\nYou had proposed: ${input.amendment.actions.map((a) => a.summary).join(' | ')}.\nThe worker has now asked to change the plan. Re-plan from scratch with the change applied, and keep replying (readback) in the same language the worker used.` });
   }
   if (input.audio?.data) {
     parts.push({ text: input.amendment ? 'The worker\'s change, as a voice note:' : 'The worker\'s voice note:' });

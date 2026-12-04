@@ -27,7 +27,7 @@ Built by **Team Trunk** for the *Built With Gemini* hackathon, challenge **Voice
 flowchart LR
   W[Field worker<br/>push-to-talk + photo] -->|WAV audio, image| O
   subgraph TrunkLine server - Node.js on Cloud Run
-    O[Orchestrator<br/>Gemini 3.8 Flash<br/>function calling] -->|read tools| K[Knowledge Agent<br/>sites, SOPs]
+    O[Orchestrator<br/>Gemini 3.5 Flash-Lite<br/>function calling] -->|read tools| K[Knowledge Agent<br/>sites, SOPs]
     O -->|read tools| I[Inventory & Procurement Agent]
     O -->|read tools| S[Scheduling Agent]
     O -->|proposed writes| P{Read-back +<br/>spoken yes}
@@ -46,7 +46,7 @@ flowchart LR
 
 **Gemini models used**
 
-- `gemini-3.8-flash`: audio + image understanding, multilingual planning, function calling, confirmation classification, daily brief. Falls back to `gemini-3.6-flash` / `gemini-2.5-flash` automatically.
+- `gemini-3.5-flash-lite`: audio + image understanding, multilingual planning, function calling, confirmation classification, daily brief. We picked it for speed (about 1 s per call) after `gemini-3.8-flash` returned "high demand" errors during the hackathon; the app automatically falls back to `gemini-3.6-flash`, `gemini-3.8-flash` and `gemini-3.1-flash-lite` if a model is busy. Set `GEMINI_MODEL` to change it.
 - `gemini-3.8-flash-tts`: spoken read-back (falls back to the browser's voice).
 
 **Code map**
@@ -57,6 +57,10 @@ flowchart LR
 - `src/store.js`: the demo company's mock systems (sites, stock, schedule, tickets, audit). One workspace per browser.
 - `src/demo.js`: rule-based fallback planner.
 - `public/`: the worker phone, agent trace and manager console (vanilla JS, no build step).
+
+## Try it
+
+Live: **https://trunkline.onrender.com** (free tier: the first request after idle can take ~50 s while the server wakes). No mic? Tap a sample request.
 
 ## Run it locally
 
