@@ -216,7 +216,7 @@ function showThinking() {
 function stepHtml(s, kind = s.kind) {
   const color = state?.agents?.[s.agent]?.color || '#64748b';
   const labels = { read: 'checked', proposed: 'proposed', rejected: 'rejected', done: 'done' };
-  return `<div class="step ${kind}" style="--c:${color}"><span class="kind">${labels[kind] || kind}</span><div class="who">${esc(s.agentName)}<span class="tool">${esc(s.tool || '')}</span></div><div class="res">${esc(s.result || s.text || '')}</div></div>`;
+  return `<div class="step ${kind}" style="--c:${color}"><span class="kind">${labels[kind] || kind}</span><div class="who">${esc(s.agentName)}${s.tool ? `<span class="tool">${esc(s.tool)}</span>` : ''}</div><div class="res">${esc(s.result || s.text || '')}</div></div>`;
 }
 function renderTrace(trace) {
   if (!trace.length) { $('#trace').innerHTML = '<div class="empty">No agent steps for this request.</div>'; return; }
