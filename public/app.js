@@ -244,13 +244,17 @@ function renderConsole() {
   const siteName = (id) => state.sites.find((s) => s.id === id)?.name || id;
   let html = '';
   switch (activeTab) {
-    case 'approvals':
-      html = state.approvals.length ? state.approvals.map((a) => `
-        <div class="row"><div class="t">${esc(a.title)} <span class="pill ${pillCls(a.status)}">${esc(a.status)}</span></div>
-        <div class="d">${fmtINR(a.amountInr)} · requested by ${esc(a.requestedBy)} by voice · ${esc(a.reason)}<br>${esc(a.policy)}</div>
-        ${a.status === 'pending' ? `<div class="approve-actions"><button class="yes" data-approve="${a.id}">Approve</button><button class="no" data-reject="${a.id}">Reject</button></div>` : ''}</div>`).join('')
+    case 'approvals': {
+      const order = { pending: 0 };
+      const list = [...state.approvals].sort((a, b) => (order[a.status] ?? 1) - (order[b.status] ?? 1));
+      const waiting = list.filter((a) => a.status === 'pending');
+      const head = waiting.length
+        ? `<div class="appr-summary hot">${waiting.length} waiting for you · ${fmtINR(waiting.reduce((n, a) => n + a.amountInr, 0))}</div>`
+        : (list.length ? '<div class="appr-summary">All caught up. Nothing waiting.</div>' : '');
+      html = list.length ? head + list.map((a) => approvalCard(a, siteName)).join('')
         : '<div class="empty">No approvals yet. Purchases above ' + fmtINR(state.company.purchaseApprovalLimit) + ' land here.<br>Try the Hindi VFD sample.</div>';
       break;
+    }
     case 'tickets':
       html = state.tickets.length ? state.tickets.map((t) => `
         <div class="row"><div class="t">${esc(t.id)} · ${esc(t.site)} <span class="pill ${pillCls(t.priority)}">${esc(t.priority)}</span></div>
@@ -278,6 +282,35 @@ function renderConsole() {
       break;
   }
   $('#tabBody').innerHTML = html;
+}
+
+function approvalCard(a, siteName) {
+  const pr = state.purchaseRequests.find((p) => p.id === a.prId) || {};
+  const pending = a.status === 'pending';
+  const facts = [
+    ['Requested by', `${esc(a.requestedBy)} (by voice)`],
+    pr.siteId ? ['Site', esc(siteName(pr.siteId))] : null,
+    pr.ticketId ? ['Ticket', esc(pr.ticketId)] : null,
+    pr.source ? ['Supplier', esc(pr.source)] : null,
+    ['Why', esc(a.reason)],
+    ['Policy', esc(a.policy)],
+  ].filter(Boolean).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+  const decided = a.status === 'approved'
+    ? `<div class="appr-result ok">✓ Approved at ${time(a.decidedAt)}. ${esc(a.prId)} is ordered.${a.note ? `<br><span>Note: ${esc(a.note)}</span>` : ''}</div>`
+    : `<div class="appr-result no">✕ Rejected at ${time(a.decidedAt)}. Nothing was ordered.${a.note ? `<br><span>Note: ${esc(a.note)}</span>` : ''}</div>`;
+  return `
+    <div class="appr ${esc(a.status)}" id="appr-${esc(a.id)}">
+      <div class="appr-top"><span class="pill ${pillCls(a.status)}">${pending ? 'Needs your approval' : esc(a.status)}</span><span class="muted small">${esc(a.id)} · ${time(a.createdAt)}</span></div>
+      <div class="appr-title">${esc(a.title)}</div>
+      <div class="appr-amount">${fmtINR(a.amountInr)}</div>
+      <dl class="appr-facts">${facts}</dl>
+      ${pending ? `
+        <input class="appr-note" data-note="${esc(a.id)}" maxlength="200" placeholder="Note for the technician (optional)" />
+        <div class="appr-actions">
+          <button class="appr-btn approve" data-approve="${esc(a.id)}">✓ Approve and order</button>
+          <button class="appr-btn reject" data-reject="${esc(a.id)}">✕ Reject</button>
+        </div>` : decided}
+    </div>`;
 }
 
 function renderPending() {
@@ -345,12 +378,24 @@ $('#tabs').onclick = (e) => {
   renderConsole();
 };
 $('#tabBody').onclick = async (e) => {
-  const id = e.target.dataset.approve || e.target.dataset.reject; if (!id) return;
+  const btn = e.target.closest('[data-approve],[data-reject]'); if (!btn) return;
+  const id = btn.dataset.approve || btn.dataset.reject;
+  const approve = Boolean(btn.dataset.approve);
+  const card = btn.closest('.appr');
+  const note = card?.querySelector('.appr-note')?.value.trim() || '';
+  card?.querySelectorAll('button, input').forEach((x) => { x.disabled = true; });
+  btn.classList.add('working'); btn.textContent = approve ? 'Approving…' : 'Rejecting…';
   try {
-    await api(`/api/approvals/${id}`, { decision: e.target.dataset.approve ? 'approve' : 'reject' });
-    toast(e.target.dataset.approve ? 'Approved. The order is placed.' : 'Rejected.');
+    const a = state.approvals.find((x) => x.id === id);
+    await api(`/api/approvals/${id}`, { decision: approve ? 'approve' : 'reject', note });
+    toast(approve ? `Approved. ${a?.prId || 'The order'} is placed.` : 'Rejected. Nothing was ordered.');
+    if (a) addMsg('bot', approve
+      ? `✅ Your manager approved "${a.title}" (${fmtINR(a.amountInr)}). The order is placed.${note ? ' Note: ' + note : ''}`
+      : `❌ Your manager rejected "${a.title}".${note ? ' Note: ' + note : ''}`);
   } catch (err) { toast(err.message); }
-  refresh();
+  await refresh();
+  const done = document.getElementById(`appr-${id}`);
+  if (done) { done.classList.add('flash'); done.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
 };
 $('#briefBtn').onclick = async () => {
   const b = $('#brief'); b.classList.remove('hidden'); b.textContent = 'Reporting Agent is writing the brief…';
