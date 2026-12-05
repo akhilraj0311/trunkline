@@ -1,4 +1,4 @@
-# TrunkLine
+﻿# TrunkLine
 
 **Speak the job. Agents do the paperwork.**
 
@@ -7,11 +7,11 @@ TrunkLine is a voice hotline between frontline workers and their company's AI ag
 Built by **Team Trunk** for the *Built With Gemini* hackathon, challenge **Voice-Driven Agentic Workflow Automation**.
 
 > Example: *"Site 14 lo pump leak avthundi, seal maarchali. Ticket raise chey, part order chey, Thursday morning malli vastha ani client ki cheppu."*
-> → ticket raised, seal kit transferred from the other warehouse, Thursday 9 AM visit booked, Telugu WhatsApp sent to the client. One voice note, four systems updated.
+> â†’ ticket raised, seal kit transferred from the other warehouse, Thursday 9 AM visit booked, Telugu WhatsApp sent to the client. One voice note, four systems updated.
 
 ## Screenshots
 
-| One Telugu-English voice note → plan waiting for "yes" | Over-limit purchase → manager approval |
+| One Telugu-English voice note â†’ plan waiting for "yes" | Over-limit purchase â†’ manager approval |
 |---|---|
 | ![plan](docs/screenshots/1-plan.jpg) | ![approval](docs/screenshots/3-approval.jpg) |
 | **Done: ticket, part transfer, visit, Telugu WhatsApp** | **Audit log and Gemini daily brief** |
@@ -21,13 +21,13 @@ Built by **Team Trunk** for the *Built With Gemini* hackathon, challenge **Voice
 
 | | |
 |---|---|
-| 🎤 **Voice in, any Indian language** | Push-to-talk records 16 kHz audio that goes straight to Gemini. No separate speech-to-text step, so code-mixed speech works. |
-| 📷 **Photo understanding** | Attach a photo of a nameplate, meter or part label. Gemini reads model numbers and values into the ticket. |
-| 🧠 **Agentic planning with tools** | Gemini calls read tools (site lookup, SOP search, stock check, free slots) to ground itself, then proposes write actions for the Ticketing, Inventory & Procurement, Scheduling and Customer Comms agents. Invalid proposals (unknown SKU, empty warehouse, taken slot) are rejected back to the model, which corrects itself. |
-| 🔁 **Spoken read-back and confirmation** | The plan is read back aloud in the worker's language. The worker says "yes / avunu / haan", "no", or a change like "make it Friday", and Gemini re-plans. |
-| 🛡️ **Guardrails** | Policy engine: purchases above INR 10,000 need manager approval. Internal transfers are preferred over new purchases. Every action is in the audit log with who, what and on whose behalf. |
-| 📊 **Manager console** | Live approvals, tickets, parts, schedule, customer messages, audit log, and a Gemini-written daily brief. |
-| 🧪 **Demo mode** | With no API key, a rule-based planner drives the same agents so the public link never breaks. |
+| ðŸŽ¤ **Voice in, any Indian language** | Push-to-talk records 16 kHz audio that goes straight to Gemini. No separate speech-to-text step, so code-mixed speech works. |
+| ðŸ“· **Photo understanding** | Attach a photo of a nameplate, meter or part label. Gemini reads model numbers and values into the ticket. |
+| ðŸ§  **Agentic planning with tools** | Gemini calls read tools (site lookup, SOP search, stock check, free slots) to ground itself, then proposes write actions for the Ticketing, Inventory & Procurement, Scheduling and Customer Comms agents. Invalid proposals (unknown SKU, empty warehouse, taken slot) are rejected back to the model, which corrects itself. |
+| ðŸ” **Spoken read-back and confirmation** | The plan is read back aloud in the worker's language. The worker says "yes / avunu / haan", "no", or a change like "make it Friday", and Gemini re-plans. |
+| ðŸ›¡ï¸ **Guardrails** | Policy engine: purchases above INR 10,000 need manager approval. Internal transfers are preferred over new purchases. Every action is in the audit log with who, what and on whose behalf. |
+| ðŸ“Š **Manager console** | Live approvals, tickets, parts, schedule, customer messages, audit log, and a Gemini-written daily brief. |
+| ðŸ§ª **Demo mode** | With no API key, a rule-based planner drives the same agents so the public link never breaks. |
 
 ## Architecture
 
@@ -83,7 +83,7 @@ Without a key it starts in demo mode. Tests: `npm test`.
 
 ## Deploy
 
-**Render (free):** New → Blueprint → pick this repo (uses `render.yaml`) → set `GEMINI_API_KEY` → deploy.
+**Render (free):** New â†’ Blueprint â†’ pick this repo (uses `render.yaml`) â†’ set `GEMINI_API_KEY` â†’ deploy.
 
 **Google Cloud Run:**
 
@@ -103,7 +103,7 @@ The prototype keeps the agents in one Node service against a mock company so any
 
 ## Team
 
-Team Trunk: Vadde Akhil Raj.
+Team Trunk: Vadde Akhil Raj (Built With Gemini hackathon, December 2026).
 
 ## License
 
